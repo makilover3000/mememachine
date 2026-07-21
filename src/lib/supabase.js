@@ -52,25 +52,6 @@ function lsNotify(row) {
   listeners.forEach((cb) => cb(row));
 }
 
-// Seed a few Bikini Bottom legends the first time, so the board isn't empty.
-function seedIfEmpty() {
-  const rows = lsRead();
-  if (rows.length) return;
-  const seed = [
-    { player_name: 'SPONGEBOB', total_score: 10, game_mode: 'speedrun', pack: 'spongebob' },
-    { player_name: 'PATRICK', total_score: 8, game_mode: 'freeplay', pack: 'wildcard' },
-    { player_name: 'SANDY', total_score: 8, game_mode: 'accuracy', pack: 'monkey' },
-    { player_name: 'SQUIDWARD', total_score: 6, game_mode: 'freeplay', pack: 'spongebob' },
-    { player_name: 'PLANKTON', total_score: 4, game_mode: 'speedrun', pack: 'wildcard' },
-  ].map((r, i) => ({
-    id: `seed-${i}`,
-    time_seconds: r.game_mode === 'speedrun' ? 20 + i * 4 : null,
-    created_at: new Date(Date.now() - (5 - i) * 60000).toISOString(),
-    ...r,
-  }));
-  lsWrite(seed);
-}
-
 /**
  * Insert a score. Returns { error }.
  */
@@ -109,7 +90,6 @@ export async function fetchScores(limit = 20) {
       .limit(limit);
     return data || [];
   }
-  seedIfEmpty();
   return lsRead()
     .sort((a, b) => b.total_score - a.total_score)
     .slice(0, limit);

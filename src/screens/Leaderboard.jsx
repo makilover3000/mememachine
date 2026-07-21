@@ -17,12 +17,14 @@ const FLOATERS = ['🍔', '🧀', '🥬', '🍅', '🥩', '🦀', '💰'];
 export default function Leaderboard() {
   const resetAll = useStore((s) => s.resetAll);
   const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
     fetchScores(20).then((data) => {
       if (!mounted) return;
       setRows(data);
+      setLoading(false);
       crowdCheer.play();
       confetti({
         particleCount: 180,
@@ -33,11 +35,15 @@ export default function Leaderboard() {
     });
 
     const unsub = subscribeScores((row) => {
+      let isNew = false;
       setRows((prev) => {
-        const next = [...prev, row].sort((a, b) => b.total_score - a.total_score).slice(0, 20);
-        return next;
+        // The submitting tab both fetches the new row AND receives its INSERT event —
+        // dedupe by id so a score never lands on the board twice.
+        if (prev.some((r) => r.id === row.id)) return prev;
+        isNew = true;
+        return [...prev, row].sort((a, b) => b.total_score - a.total_score).slice(0, 20);
       });
-      confetti({ particleCount: 60, spread: 60, origin: { y: 0.4 } });
+      if (isNew) confetti({ particleCount: 60, spread: 60, origin: { y: 0.4 } });
     });
 
     return () => {
@@ -118,10 +124,25 @@ export default function Leaderboard() {
                 );
               })}
             </AnimatePresence>
-            {rows.length === 0 && (
-              <p className="py-8 text-center font-pixel text-[9px] text-[#fdf6e3]">
-                NO LEGENDS YET... BE THE FIRST!
+            {loading && (
+              <p className="font-pixel py-10 text-center text-[9px] tracking-widest text-[#fdf6e3]/70">
+                CHECKING THE BOARD...
               </p>
+            )}
+
+            {/* Real scores only — nothing is ever seeded, so an empty table shows this. */}
+            {!loading && rows.length === 0 && (
+              <div
+                className="relative flex flex-col items-center gap-3 rounded-md px-4 py-9 text-center text-[#2a2118]"
+                style={{ background: '#fdf6e3', fontFamily: "'Press Start 2P', monospace" }}
+              >
+                <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-sm">📌</span>
+                <span className="text-3xl">🍔</span>
+                <p className="text-[10px] leading-relaxed text-[#c0392b]">NO SCORES YET</p>
+                <p className="text-[8px] leading-relaxed text-[#8a7a5c]">
+                  BE THE FIRST TO PLAY!
+                </p>
+              </div>
             )}
           </div>
         </div>

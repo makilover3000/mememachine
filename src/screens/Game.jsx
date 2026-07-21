@@ -25,6 +25,9 @@ export default function Game() {
   const getVideo = useCallback(() => webcamRef.current?.video ?? null, []);
   const game = useGameLoop(getVideo);
 
+  // Stable identity so the memoised TopBar isn't invalidated every render.
+  const openLeaderboard = useCallback(() => goTo('leaderboard'), [goTo]);
+
   const [warmup, setWarmup] = useState(false);
 
   // Reset any prior round state once on mount.
@@ -83,7 +86,7 @@ export default function Game() {
         mode={mode}
         passedCount={game.passedCount}
         timer={timer}
-        onLeaderboard={() => goTo('leaderboard')}
+        onLeaderboard={openLeaderboard}
       />
 
       {game.demo && (
@@ -111,11 +114,9 @@ export default function Game() {
           {warmup && (
             <p className="font-pixel glow-cyan mb-3 animate-pulse text-[10px]">WARMING UP MEME-CAM...</p>
           )}
-          <KelpColaMeter
-            confidence={game.confidence}
-            showPass={game.showPass}
-            active={game.isActive && !game.showPass}
-          />
+          {/* Reads confidence from the store itself so a 10Hz tick doesn't
+              re-render this whole screen. */}
+          <KelpColaMeter showPass={game.showPass} active={game.isActive && !game.showPass} />
           {!webcam.enabled && !game.demo && (
             <p className="font-pixel mt-4 max-w-[240px] text-center text-[9px] leading-relaxed text-white/45">
               ENABLE MEME-CAM TO START MATCHING
@@ -131,7 +132,6 @@ export default function Game() {
           awaitingPull={game.awaitingPull}
           onPull={game.pullLever}
           passedCount={game.passedCount}
-          confidence={game.confidence}
         />
       </div>
     </div>

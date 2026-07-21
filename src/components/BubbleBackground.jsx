@@ -1,10 +1,10 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 
 /**
  * Renders a field of CSS-animated bubbles floating from bottom to top.
  * Pure CSS animation (see .bubble / floatUp in index.css).
  */
-export default function BubbleBackground({ count = 26 }) {
+function BubbleBackground({ count = 26 }) {
   const bubbles = useMemo(
     () =>
       Array.from({ length: count }).map(() => {
@@ -37,3 +37,5 @@ export default function BubbleBackground({ count = 26 }) {
     </div>
   );
 }
+
+export default memo(BubbleBackground);

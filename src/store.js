@@ -8,6 +8,11 @@ const initialGameState = {
   timer: 0, // seconds (speed run)
   currentExpressionIndex: 0, // 0-4
   currentMemeImage: null,
+  // Live model confidence for the current expression, written 10x/sec by the
+  // prediction loop. It lives here rather than in Game's state so only the two
+  // components that display it (KelpColaMeter, ConfidenceBar) re-render on a
+  // tick — not the whole Game tree.
+  confidence: 0,
 };
 
 export const useStore = create((set, get) => ({
@@ -35,6 +40,8 @@ export const useStore = create((set, get) => ({
 
   setModel: (model, classNames) =>
     set((s) => ({ model, classNames: classNames?.length ? classNames : s.classNames })),
+
+  setConfidence: (c) => set({ confidence: c }),
 
   setCurrentMeme: (path) => set({ currentMemeImage: path }),
   setCurrentExpressionIndex: (i) => set({ currentExpressionIndex: i }),

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useStore } from '../store.js';
 
 /**
  * Center-column confidence meter: a fizzy Bikini-Bottom "KELP COLA" cup whose
@@ -34,7 +35,11 @@ const BUBBLES = Array.from({ length: 10 }, (_, i) => ({
   drift: (Math.random() - 0.5) * 14,
 }));
 
-export default function KelpColaMeter({ confidence = 0, showPass = false, active = false, className = '' }) {
+export default function KelpColaMeter({ showPass = false, active = false, className = '' }) {
+  // Subscribed here rather than passed down, so a 10Hz confidence tick re-renders
+  // only this component instead of the entire Game screen.
+  const confidence = useStore((s) => s.confidence);
+
   const c = Math.max(0, Math.min(1, confidence));
   const pct = Math.round(c * 100);
   const { liquid, glow, foam } = band(c);
@@ -44,8 +49,14 @@ export default function KelpColaMeter({ confidence = 0, showPass = false, active
   const pctColor = passing ? 'glow-green' : c >= 0.5 ? 'glow-yellow' : 'glow-red';
 
   // Fizz intensity: more/faster bubbles as it climbs.
-  const bubbleCount = Math.min(BUBBLES.length, Math.max(2, Math.round(c * BUBBLES.length)));
-  const riseSpeed = 2.3 - c * 1.3; // seconds, faster when higher
+  //
+  // Both values are QUANTISED into coarse steps on purpose. They feed Motion's
+  // `transition.duration` and the rendered bubble list; if they changed on every
+  // 100ms tick, Motion would tear down and restart all 10 bubble animations ten
+  // times a second — which both costs frames and looks like jitter.
+  const step = Math.round(c * 4) / 4; // 0, .25, .5, .75, 1
+  const bubbleCount = Math.min(BUBBLES.length, Math.max(2, Math.round(step * BUBBLES.length)));
+  const riseSpeed = 2.3 - step * 1.3; // seconds, faster when higher
   const visible = useMemo(() => BUBBLES.slice(0, bubbleCount), [bubbleCount]);
 
   return (
@@ -154,11 +165,22 @@ export default function KelpColaMeter({ confidence = 0, showPass = false, active
               border: '2px solid rgba(255,255,255,0.18)',
             }}
           >
-            {/* liquid — height tracks the model's confidence (rises/falls with it) */}
+            {/* Liquid level tracks the model's confidence.
+                Split into two compositor-only transforms instead of one animated
+                `height`, which would force layout + paint 10x/sec:
+                  1. the body scales from the bottom (identical gradient squash), and
+                  2. the foam + fizz layer translates down to sit on the surface. */}
             <motion.div
-              className="absolute bottom-0 left-0 right-0 overflow-hidden"
-              style={{ background: liquid }}
-              animate={{ height: `${Math.max(4, pct)}%` }}
+              className="absolute inset-0"
+              style={{ background: liquid, originY: 1, willChange: 'transform' }}
+              animate={{ scaleY: Math.max(0.04, c) }}
+              transition={{ duration: 0.15, ease: 'easeOut' }}
+            />
+
+            <motion.div
+              className="absolute inset-0 overflow-hidden"
+              style={{ willChange: 'transform' }}
+              animate={{ y: `${100 - Math.max(4, pct)}%` }}
               transition={{ duration: 0.15, ease: 'easeOut' }}
             >
               {/* wavy surface */}
@@ -166,19 +188,20 @@ export default function KelpColaMeter({ confidence = 0, showPass = false, active
                 className="absolute left-0 right-0 top-0 h-3"
                 style={{ background: foam, opacity: 0.85, borderRadius: '50%', transform: 'translateY(-45%) scaleX(1.2)' }}
               />
-              {/* rising bubbles inside the soda */}
+              {/* rising bubbles inside the soda — travel on `y`, never `bottom` */}
               {visible.map((b) => (
                 <motion.span
                   key={b.id}
-                  className="absolute rounded-full"
+                  className="absolute bottom-0 rounded-full"
                   style={{
                     left: `${b.x}%`,
                     width: b.size,
                     height: b.size,
                     background: 'radial-gradient(circle at 35% 30%, rgba(255,255,255,0.95), rgba(255,255,255,0.25))',
+                    willChange: 'transform, opacity',
                   }}
-                  initial={{ bottom: '-6%', opacity: 0, x: 0 }}
-                  animate={{ bottom: '104%', opacity: [0, 0.9, 0.9, 0], x: b.drift }}
+                  initial={{ y: '6%', opacity: 0, x: 0 }}
+                  animate={{ y: `-${CUP_H}px`, opacity: [0, 0.9, 0.9, 0], x: b.drift }}
                   transition={{ duration: riseSpeed, repeat: Infinity, delay: b.delay, ease: 'easeIn' }}
                 />
               ))}

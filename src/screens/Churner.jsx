@@ -39,6 +39,9 @@ export default function Churner() {
 
   // --- GSAP machine animation ---
   const startMachineAnim = useCallback(() => {
+    // Revert any context left over from a previous churn (e.g. after a retry),
+    // otherwise its timelines keep running forever behind the new ones.
+    ctxRef.current?.revert();
     ctxRef.current = gsap.context(() => {
       const tl = gsap.timeline({ repeat: -1 });
       tl.to('.gear-inner', { rotation: 360, duration: 2, ease: 'none' }, 0);
@@ -355,10 +358,13 @@ export default function Churner() {
               className="relative h-8 flex-1 overflow-hidden rounded-lg border-2"
               style={{ borderColor: 'var(--patty-gold)', background: '#1a1205' }}
             >
+              {/* scaleX, not width — a GSAP tween drives `progress` at ~60Hz */}
               <div
-                className="h-full rounded-md transition-[width] duration-200"
+                className="h-full w-full origin-left rounded-md"
                 style={{
-                  width: `${progress}%`,
+                  transform: `scaleX(${Math.max(0, Math.min(1, progress / 100))})`,
+                  transition: 'transform 200ms linear',
+                  willChange: 'transform',
                   background: 'linear-gradient(90deg, #f4c430, #f4a261 55%, #e63946)',
                 }}
               />

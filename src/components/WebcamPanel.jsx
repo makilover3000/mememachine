@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import Webcam from 'react-webcam';
 import Panel from './Panel.jsx';
 
@@ -11,8 +12,12 @@ const videoConstraints = {
  * Left column, built as a twin of SlotMachine: same panel width, a square
  * camera window (matching the reel), then the player name, score and a bar —
  * so the two side panels line up in size and position.
+ *
+ * Memoised: all its props are stable (module-level videoConstraints, useCallback'd
+ * handlers), so the <Webcam> element is never re-reconciled by unrelated state and
+ * the video stays a stable ref for the prediction loop.
  */
-export default function WebcamPanel({
+function WebcamPanel({
   webcamRef,
   enabled,
   onEnable,
@@ -71,9 +76,10 @@ export default function WebcamPanel({
         {/* Score bar (mirrors the slot's confidence bar) */}
         <div className="mx-auto mt-3 h-3 w-[86%] overflow-hidden rounded-full bg-black/60">
           <div
-            className="h-full rounded-full transition-[width] duration-300"
+            className="h-full w-full origin-left rounded-full"
             style={{
-              width: `${Math.round((score / 10) * 100)}%`,
+              transform: `scaleX(${Math.max(0, Math.min(1, score / 10))})`,
+              transition: 'transform 300ms ease',
               background: 'linear-gradient(90deg, #00b4d8, #f4c430)',
             }}
           />
@@ -82,3 +88,5 @@ export default function WebcamPanel({
     </div>
   );
 }
+
+export default memo(WebcamPanel);

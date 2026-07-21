@@ -24,12 +24,14 @@ export function useGameLoop(getVideo) {
   const mode = useStore((s) => s.gameMode);
   const classNames = useStore((s) => s.classNames);
   const recordScore = useStore((s) => s.recordScore);
+  // Confidence lives in the store, not local state, so a 10Hz tick doesn't
+  // re-render every component under Game. See store.js.
+  const setConfidence = useStore((s) => s.setConfidence);
   const setCurrentExpressionIndex = useStore((s) => s.setCurrentExpressionIndex);
   const setCurrentMeme = useStore((s) => s.setCurrentMeme);
   const goTo = useStore((s) => s.goTo);
 
   const [exprIndex, setExprIndex] = useState(0);
-  const [confidence, setConfidence] = useState(0);
   const [meme, setMeme] = useState(null);
   const [isSpinning, setIsSpinning] = useState(false);
   const [isActive, setIsActive] = useState(false);
@@ -312,7 +314,6 @@ export function useGameLoop(getVideo) {
   return {
     exprIndex,
     expression,
-    confidence,
     meme,
     isSpinning,
     isActive,

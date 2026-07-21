@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import BubbleBackground from './BubbleBackground.jsx';
 
 const FISH = ['🐟', '🐠', '🐡'];
@@ -8,7 +8,7 @@ const FISH = ['🐟', '🐠', '🐡'];
  * drifting jellyfish + swimming fish rows + a seaweed/coral/shell sand strip.
  * Place as the first child of every screen (position: absolute, behind content).
  */
-export default function OceanScene({ bubbleCount = 26, fishRows = 2, jellies = 3 }) {
+function OceanScene({ bubbleCount = 26, fishRows = 2, jellies = 3 }) {
   const fish = useMemo(
     () =>
       Array.from({ length: fishRows }).map(() => ({
@@ -105,3 +105,7 @@ export default function OceanScene({ bubbleCount = 26, fishRows = 2, jellies = 3
     </div>
   );
 }
+
+// The whole scene is CSS-animated and prop-stable — never re-render it because
+// something else on the screen changed.
+export default memo(OceanScene);

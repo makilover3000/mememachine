@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useStore, CLASS_NAMES } from '../store.js';
-import { loadModelFromFiles } from '../lib/tf.js';
+import { loadModelFromFiles, warmupModel } from '../lib/tf.js';
 
 /**
  * Loads a TF.js model from user-uploaded files (model.json + .bin shards,
@@ -42,6 +42,10 @@ export function useModel() {
         }
 
         const model = await loadModelFromFiles(modelJson, weightFiles);
+
+        // Compile the WebGL shaders now — the Churner's progress crawl hides it,
+        // so the first real webcam frame isn't a several-hundred-ms stall.
+        await warmupModel(model);
 
         setModel(model, classNames);
         setStatus('ready');

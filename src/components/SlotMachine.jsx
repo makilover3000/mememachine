@@ -1,17 +1,40 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { motion } from 'motion/react';
 import Panel from './Panel.jsx';
 import { emojiFor } from '../lib/memes.js';
+import { useStore } from '../store.js';
 
 const FLICKER = ['😱', '😒', '🤩', '😠', '😐', '🐵', '🧽', '❓', '🍔', '🤪', '😎', '🥶'];
+
+/**
+ * The per-expression confidence bar. Subscribes to the store on its own so a
+ * 10Hz confidence tick re-renders this 2-element bar instead of the whole
+ * cabinet. Fills via scaleX — animating `width` would relayout every tick.
+ */
+const ConfidenceBar = memo(function ConfidenceBar() {
+  const confidence = useStore((s) => s.confidence);
+  return (
+    <div className="mx-auto mt-3 h-3 w-[86%] overflow-hidden rounded-full bg-black/60">
+      <div
+        className="h-full w-full origin-left rounded-full"
+        style={{
+          transform: `scaleX(${Math.max(0, Math.min(1, confidence))})`,
+          transition: 'transform 100ms linear',
+          willChange: 'transform',
+          background: 'linear-gradient(90deg, #06d6a0, #f4c430)',
+        }}
+      />
+    </div>
+  );
+});
 
 /**
  * Right column arcade cabinet with a physical pull lever on its right side.
  * Each round the lever sits UP and glows; pulling it DOWN spins the reel
  * (GSAP flicker + slam) onto a random meme, then the round activates.
  */
-export default function SlotMachine({
+function SlotMachine({
   expression = 'shocked',
   meme,
   isSpinning,
@@ -19,7 +42,6 @@ export default function SlotMachine({
   onPull,
   passedCount = 0,
   total = 5,
-  confidence = 0,
   className = '',
 }) {
   const reelRef = useRef(null);
@@ -27,29 +49,41 @@ export default function SlotMachine({
   const [flickerFace, setFlickerFace] = useState('🎰');
   const flickerTimer = useRef(null);
 
-  // Spin flicker + slam
+  // Spin flicker + slam. Every tween is created inside a gsap.context so the
+  // cleanup can revert them — otherwise each spin leaves live tweens behind and
+  // they stack up over a 5-round game.
   useEffect(() => {
+    const ctx = gsap.context(() => {
+      if (isSpinning) {
+        gsap.to(reelRef.current, { filter: 'blur(6px)', duration: 0.15 });
+      } else {
+        gsap.to(reelRef.current, { filter: 'blur(0px)', duration: 0.2 });
+        // slam
+        gsap.fromTo(
+          reelRef.current,
+          { scale: 1.15 },
+          { scale: 1, duration: 0.45, ease: 'elastic.out(1.1, 0.4)' }
+        );
+        gsap.fromTo(
+          frameRef.current,
+          { x: -6 },
+          { x: 0, duration: 0.4, ease: 'elastic.out(1.2, 0.35)' }
+        );
+      }
+    });
+
     if (isSpinning) {
-      gsap.to(reelRef.current, { filter: 'blur(6px)', duration: 0.15 });
       flickerTimer.current = setInterval(() => {
         setFlickerFace(FLICKER[Math.floor(Math.random() * FLICKER.length)]);
       }, 70);
     } else {
       clearInterval(flickerTimer.current);
-      gsap.to(reelRef.current, { filter: 'blur(0px)', duration: 0.2 });
-      // slam
-      gsap.fromTo(
-        reelRef.current,
-        { scale: 1.15 },
-        { scale: 1, duration: 0.45, ease: 'elastic.out(1.1, 0.4)' }
-      );
-      gsap.fromTo(
-        frameRef.current,
-        { x: -6 },
-        { x: 0, duration: 0.4, ease: 'elastic.out(1.2, 0.35)' }
-      );
     }
-    return () => clearInterval(flickerTimer.current);
+
+    return () => {
+      clearInterval(flickerTimer.current);
+      ctx.kill();
+    };
   }, [isSpinning]);
 
   const lights = ['#e63946', '#06d6a0', '#00b4d8', '#f4c430'];
@@ -121,15 +155,7 @@ export default function SlotMachine({
           </p>
 
           {/* progress bar (per-expression confidence) */}
-          <div className="mx-auto mt-3 h-3 w-[86%] overflow-hidden rounded-full bg-black/60">
-            <div
-              className="h-full rounded-full transition-[width] duration-100"
-              style={{
-                width: `${Math.round(confidence * 100)}%`,
-                background: 'linear-gradient(90deg, #06d6a0, #f4c430)',
-              }}
-            />
-          </div>
+          <ConfidenceBar />
         </Panel>
 
         {/* Pull lever mounted on the right side */}
@@ -138,6 +164,8 @@ export default function SlotMachine({
     </div>
   );
 }
+
+export default memo(SlotMachine);
 
 /**
  * A side-mounted arcade lever that travels straight UP -> DOWN. The ball knob
@@ -213,27 +241,32 @@ function Lever({ awaitingPull, onPull }) {
         transition={spring}
       />
 
-      {/* ball knob — slides straight down the rail */}
+      {/* ball knob — slides straight down the rail.
+          Parked at the UP position and moved with `y`; springing `bottom`
+          would relayout on every frame of the travel. */}
       <motion.button
         onClick={handlePull}
         onPointerDown={handlePull}
         disabled={!awaitingPull}
         aria-label="Pull lever"
-        className="absolute left-1/2 -translate-x-1/2 cursor-pointer rounded-full"
+        className="absolute left-1/2 cursor-pointer rounded-full"
         style={{
           width: KNOB,
           height: KNOB,
+          bottom: upBottom,
+          x: '-50%',
+          willChange: 'transform',
           background: 'radial-gradient(circle at 34% 28%, #ff9aa3, #e63946 62%, #9c1b27)',
         }}
         animate={{
-          bottom: down ? downBottom : upBottom,
+          y: down ? upBottom - downBottom : 0,
           boxShadow: glow
             ? '0 0 22px rgba(230,57,70,0.95), 0 0 44px rgba(230,57,70,0.55), inset 0 3px 4px rgba(255,255,255,0.35)'
             : '0 3px 6px rgba(0,0,0,0.55), inset 0 3px 4px rgba(255,255,255,0.3)',
           scale: glow ? [1, 1.1, 1] : 1,
         }}
         transition={{
-          bottom: spring,
+          y: spring,
           scale: { duration: 1, repeat: glow ? Infinity : 0 },
           boxShadow: { duration: 0.3 },
         }}

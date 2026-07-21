@@ -67,17 +67,20 @@ body {
     repeating-linear-gradient(115deg, rgba(0, 180, 216, 0.05) 0 2px, transparent 2px 22px),
     repeating-linear-gradient(65deg, rgba(0, 180, 216, 0.04) 0 2px, transparent 2px 30px);
   mix-blend-mode: screen;
+  opacity: 0.8;
+  will-change: transform;
   animation: causticShift 14s ease-in-out infinite alternate;
 }
 
+/* Transform only. Animating opacity on a full-viewport mix-blend-mode layer
+   forces the compositor to repaint the entire screen every frame; the drift
+   alone reads the same. */
 @keyframes causticShift {
   0% {
     transform: translate3d(0, 0, 0);
-    opacity: 0.6;
   }
   100% {
     transform: translate3d(-30px, 20px, 0);
-    opacity: 1;
   }
 }
 

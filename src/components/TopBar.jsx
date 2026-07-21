@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { motion } from 'motion/react';
 
 const MODE_META = {
@@ -12,7 +13,7 @@ function fmtTime(s) {
   return `${m}:${sec.toString().padStart(2, '0')}`;
 }
 
-export default function TopBar({ mode, passedCount = 0, total = 5, timer = 0, onLeaderboard }) {
+function TopBar({ mode, passedCount = 0, total = 5, timer = 0, onLeaderboard }) {
   const meta = MODE_META[mode] || MODE_META.freeplay;
 
   return (
@@ -80,3 +81,5 @@ export default function TopBar({ mode, passedCount = 0, total = 5, timer = 0, on
     </div>
   );
 }
+
+export default memo(TopBar);
