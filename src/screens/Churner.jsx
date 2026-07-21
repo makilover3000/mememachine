@@ -28,6 +28,7 @@ export default function Churner() {
   const [progress, setProgress] = useState(0);
   const [lines, setLines] = useState([]);
   const [dragOver, setDragOver] = useState(false);
+  const [binCount, setBinCount] = useState(0); // # of .bin shards detected
 
   const rootRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -79,7 +80,7 @@ export default function Churner() {
   }, []);
 
   const beginChurn = useCallback(
-    (files) => {
+    (loader) => {
       setPhase('churning');
       setLines([]);
       setProgress(0);
@@ -106,10 +107,10 @@ export default function Churner() {
         onUpdate: () => setProgress(Math.round(proxy.v)),
       });
 
-      // actually load the model
-      loadFromFiles(files);
+      // actually load the model (file upload or dev URL)
+      loader();
     },
-    [loadFromFiles, startMachineAnim]
+    [startMachineAnim]
   );
 
   // react to model status
@@ -166,7 +167,9 @@ export default function Churner() {
   const handleFiles = (files) => {
     if (!files || files.length === 0) return;
     if (phase === 'churning') return;
-    beginChurn(files);
+    const list = Array.from(files);
+    setBinCount(list.filter((f) => f.name.endsWith('.bin')).length);
+    beginChurn(() => loadFromFiles(list));
   };
 
   const onDrop = (e) => {
@@ -249,7 +252,20 @@ export default function Churner() {
             ⬇
           </motion.div>
           <p className="font-bubble glow-cyan mt-3 text-xl md:text-2xl">DRAG MODEL FILES HERE</p>
-          <p className="font-pixel mt-2 text-[9px] text-white/45">DROP MODEL HERE · OR CLICK</p>
+          <p className="font-pixel mt-2 text-[9px] text-white/45">
+            model.json + 3 × .bin + class_names.json · OR CLICK
+          </p>
+          {binCount > 0 && (
+            <p
+              className={`font-pixel mt-2 text-[9px] ${
+                binCount === 3 ? 'text-[var(--algae-green)]' : 'text-[var(--coral-red)]'
+              }`}
+            >
+              {binCount === 3
+                ? '✓ 3 / 3 WEIGHT SHARDS DETECTED'
+                : `⚠ ${binCount} / 3 WEIGHT SHARDS — NEED ALL 3 .bin FILES`}
+            </p>
+          )}
           <input
             ref={fileInputRef}
             type="file"

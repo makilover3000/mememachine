@@ -16,12 +16,13 @@ export const EXPRESSION_EMOJI = {
 };
 
 const MAX_PER_EXPRESSION = 5;
+const EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp']; // participants may drop any of these
 
 // cache: `${pack}/${expression}` -> string[] of existing paths (may be empty)
 const cache = new Map();
 
-function memePath(pack, expression, n) {
-  return `/packs/${pack}/${expression}_${n}.png`;
+function memePaths(pack, expression, n) {
+  return EXTENSIONS.map((ext) => `/packs/${pack}/${expression}_${n}.${ext}`);
 }
 
 function probe(url) {
@@ -41,11 +42,17 @@ export async function getMemeImages(pack, expression) {
   const key = `${pack}/${expression}`;
   if (cache.has(key)) return cache.get(key);
 
-  const candidates = Array.from({ length: MAX_PER_EXPRESSION }, (_, i) =>
-    memePath(pack, expression, i + 1)
+  // For each slot 1..N, probe every extension and keep the first that exists.
+  const found = await Promise.all(
+    Array.from({ length: MAX_PER_EXPRESSION }, async (_, i) => {
+      for (const url of memePaths(pack, expression, i + 1)) {
+        // eslint-disable-next-line no-await-in-loop
+        if (await probe(url)) return url;
+      }
+      return null;
+    })
   );
-  const results = await Promise.all(candidates.map(probe));
-  const existing = candidates.filter((_, i) => results[i]);
+  const existing = found.filter(Boolean);
   cache.set(key, existing);
   return existing;
 }

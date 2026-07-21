@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Mood-to-Meme Demo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tensorflow/4.20.0/tf.min.js"></script>
+<style>
+  body { font-family: sans-serif; text-align: center; background: #111; color: #eee; }
+  #wrap { position: relative; display: inline-block; margin-top: 20px; }
+  video { width: 480px; height: 360px; border-radius: 12px; transform: scaleX(-1); }
+  #sticker {
+    position: absolute; top: -40px; right: -40px;
+    width: 140px; height: 140px; object-fit: contain;
+    display: none;
+  }
+  #status { margin-top: 10px; font-size: 14px; opacity: 0.8; }
+</style>
+</head>
+<body>
+
+<h1>Mood-to-Meme 🤳</h1>
+
+<div id="wrap">
+  <video id="webcam" autoplay playsinline muted></video>
+  <img id="sticker" alt="" />
+</div>
+<div id="status">Loading model...</div>
+
+<!-- hidden canvas used only to grab webcam frames as pixels -->
+<canvas id="canvas" width="96" height="96" style="display:none;"></canvas>
+
+<script>
+const IMG_SIZE = 96;
+const THRESHOLD = 0.80;          // same 80% confidence bar as the notebook's sanity check
+const NEUTRAL_CLASS = "neutral"; // this class shows no sticker
+
+let model, classNames;
+
+const video = document.getElementById("webcam");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const stickerImg = document.getElementById("sticker");
+const statusEl = document.getElementById("status");
+
+async function setup() {
+  // --- Load the model exported by the notebook (a GRAPH model, not a layers model) ---
+  model = await tf.loadGraphModel("tfjs_model/model.json");
+
+  // --- Load the label order the notebook bundled into the zip ---
+  classNames = await (await fetch("tfjs_model/class_names.json")).json();
+
+  // --- Start the webcam ---
+  const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+  video.srcObject = stream;
+  await video.play();
+
+  statusEl.textContent = "Model ready — make a face!";
+  setInterval(predictFrame, 300); // predict ~3x per second
+}
+
+async function predictFrame() {
+  if (!model || video.readyState < 2) return;
+
+  // --- Grab the current webcam frame at the size the model expects ---
+  ctx.drawImage(video, 0, 0, IMG_SIZE, IMG_SIZE);
+
+  // --- Turn the pixels into a tensor the model can read ---
+  const input = tf.browser.fromPixels(canvas)   // 96x96x3
+    .expandDims(0)                              // add batch dimension -> 1x96x96x3
+    .toFloat();                                 // model handles its own rescaling internally
+
+  // --- Ask the model what it thinks ---
+  const output = model.predict(input);
+  const probs = await output.data();
+  tf.dispose([input, output]);
+
+  // --- Find the top guess ---
+  const bestIdx = probs.indexOf(Math.max(...probs));
+  const predictedClassName = classNames[bestIdx];
+  const confidence = probs[bestIdx];
+
+  updateSticker(predictedClassName, confidence);
+  statusEl.textContent = `${predictedClassName} (${(confidence * 100).toFixed(0)}%)`;
+}
+
+function updateSticker(predictedClassName, confidence) {
+  // Hide the sticker for low-confidence guesses or the neutral class
+  if (confidence < THRESHOLD || predictedClassName === NEUTRAL_CLASS) {
+    stickerImg.style.display = "none";
+    return;
+  }
+
+  // ↓↓↓ this is the line you asked about ↓↓↓
+  stickerImg.src = "stickers/" + predictedClassName + ".png";
+  stickerImg.style.display = "block";
+}
+
+setup();
+</script>
+
+</body>
+</html>

@@ -144,3 +144,8 @@ vite.config.ts.timestamp-*
 
 # Claude Code
 .claude/
+
+# TF.js model files — do NOT commit (large binaries, and the dev copy is
+# removed before the workshop anyway)
+tfjs_model*/
+public/dev-model/

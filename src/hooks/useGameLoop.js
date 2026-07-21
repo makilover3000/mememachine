@@ -6,7 +6,7 @@ import { getRandomMeme } from '../lib/memes.js';
 import { powerCharging, memeUnlocked, coinBurst, slotSpin, slotLock } from '../lib/sounds.js';
 
 const PASS_THRESHOLD = 0.9;
-const ACCURACY_LOCK = 0.5;
+const PASS_STREAK = 3; // consecutive ticks >=90% before an auto-pass fires (~300ms)
 const SPIN_MS = 1500;
 const TIMEOUT_MS = 15000;
 const TICK_MS = 100;
@@ -33,7 +33,6 @@ export function useGameLoop(getVideo) {
   const [meme, setMeme] = useState(null);
   const [isSpinning, setIsSpinning] = useState(false);
   const [isActive, setIsActive] = useState(false);
-  const [isHolding, setIsHolding] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const [flash, setFlash] = useState(false);
   const [passedCount, setPassedCount] = useState(0);
@@ -42,7 +41,7 @@ export function useGameLoop(getVideo) {
 
   // refs mirror state for the async loop
   const activeRef = useRef(false);
-  const holdingRef = useRef(false);
+  const passStreakRef = useRef(0); // consecutive ticks at/above the pass threshold
   const exprRef = useRef(0);
   const lockedRef = useRef(false);
   const awaitingRef = useRef(false);
@@ -103,9 +102,8 @@ export function useGameLoop(getVideo) {
       const probs = await predict(model, video);
       if (probs) conf = probs[exprRef.current] ?? 0;
     } else {
-      // preview mode: simulate confidence — ramps up while holding, decays otherwise
-      let c = simConfRef.current;
-      c += holdingRef.current ? 0.05 + Math.random() * 0.035 : -0.06;
+      // preview mode (no model): auto-climb so the flow still demos itself
+      let c = simConfRef.current + 0.03 + Math.random() * 0.03;
       c = Math.max(0, Math.min(1, c));
       simConfRef.current = c;
       conf = c;
@@ -113,27 +111,41 @@ export function useGameLoop(getVideo) {
     if (!activeRef.current) return;
     setConfidence(conf);
 
-    // power charge SFX while rising and held
-    if (holdingRef.current && conf > 0.5 && !chargingRef.current) {
+    // power charge SFX as the model's confidence climbs
+    if (conf > 0.5 && !chargingRef.current) {
       chargingRef.current = true;
       powerCharging.play();
-    } else if ((!holdingRef.current || conf <= 0.5) && chargingRef.current) {
+    } else if (conf <= 0.5 && chargingRef.current) {
       stopCharge();
     }
 
-    if (mode === 'accuracy') {
-      if (holdingRef.current && !lockedRef.current && conf >= ACCURACY_LOCK) {
-        lockedRef.current = true;
-        lockReading(conf);
-        return;
-      }
+    // Auto-scoring: the meter fills straight from the model, so a round passes
+    // on its own once the model is >=90% confident for a few frames. The short
+    // sustain (PASS_STREAK) keeps one jittery frame from firing a false pass.
+    if (conf >= PASS_THRESHOLD) {
+      passStreakRef.current += 1;
     } else {
-      // speedrun / freeplay
-      if (holdingRef.current && conf >= PASS_THRESHOLD) {
+      passStreakRef.current = 0;
+    }
+
+    if (mode === 'accuracy') {
+      // one shot: auto-pass at 90%, else a 15s timeout locks it in as a miss
+      if (!lockedRef.current && passStreakRef.current >= PASS_STREAK) {
+        lockedRef.current = true;
         handlePass(conf);
         return;
       }
-      // 15s no pass -> re-spin new meme, no penalty
+      if (Date.now() - roundStart.current > TIMEOUT_MS) {
+        lockedRef.current = true;
+        lockReading(conf); // records current reading as a miss, advances (no re-spin)
+        return;
+      }
+    } else {
+      // speedrun / freeplay: auto-pass at 90%, re-spin a new meme after 15s
+      if (passStreakRef.current >= PASS_STREAK) {
+        handlePass(conf);
+        return;
+      }
       if (Date.now() - roundStart.current > TIMEOUT_MS) {
         reSpin();
         return;
@@ -219,6 +231,7 @@ export function useGameLoop(getVideo) {
       setIsSpinning(false);
       setConfidence(0);
       simConfRef.current = 0;
+      passStreakRef.current = 0;
       roundStart.current = Date.now();
       activeRef.current = true;
       setIsActive(true);
@@ -237,6 +250,7 @@ export function useGameLoop(getVideo) {
       setCurrentExpressionIndex(i);
       setConfidence(0);
       simConfRef.current = 0;
+      passStreakRef.current = 0;
       setShowPass(false);
       setIsSpinning(false);
       setIsActive(false);
@@ -269,6 +283,7 @@ export function useGameLoop(getVideo) {
       setIsSpinning(false);
       setConfidence(0);
       simConfRef.current = 0;
+      passStreakRef.current = 0;
       roundStart.current = Date.now();
       activeRef.current = true;
       setIsActive(true);
@@ -284,17 +299,6 @@ export function useGameLoop(getVideo) {
     setPassedCount(0);
     startRound(0);
   }, [started, startRound]);
-
-  // hold handlers
-  const holdStart = useCallback(() => {
-    holdingRef.current = true;
-    setIsHolding(true);
-  }, []);
-  const holdEnd = useCallback(() => {
-    holdingRef.current = false;
-    setIsHolding(false);
-    stopCharge();
-  }, []);
 
   // cleanup on unmount
   useEffect(() => {
@@ -312,7 +316,6 @@ export function useGameLoop(getVideo) {
     meme,
     isSpinning,
     isActive,
-    isHolding,
     showPass,
     flash,
     passedCount,
@@ -321,7 +324,5 @@ export function useGameLoop(getVideo) {
     awaitingPull,
     begin,
     pullLever,
-    holdStart,
-    holdEnd,
   };
 }

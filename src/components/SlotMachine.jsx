@@ -104,7 +104,7 @@ export default function SlotMachine({
                 <img
                   src={meme.src}
                   alt={expression}
-                  className="reel-img h-full w-full object-contain p-3"
+                  className="reel-img h-full w-full object-cover"
                 />
               ) : (
                 <span className="text-7xl md:text-8xl">{meme?.emoji || emojiFor(expression)}</span>

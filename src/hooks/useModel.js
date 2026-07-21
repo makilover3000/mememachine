@@ -1,10 +1,11 @@
 import { useState, useCallback } from 'react';
-import * as tf from '@tensorflow/tfjs';
 import { useStore, CLASS_NAMES } from '../store.js';
+import { loadModelFromFiles } from '../lib/tf.js';
 
 /**
- * Loads a TF.js GraphModel from user-uploaded files (model.json + .bin shards,
- * optional class_names.json). Exposes { loadFromFiles, status, error, progress }.
+ * Loads a TF.js model from user-uploaded files (model.json + .bin shards,
+ * optional class_names.json). Auto-detects layers-model vs graph-model.
+ * Exposes { loadFromFiles, status, error, reset }.
  */
 export function useModel() {
   const setModel = useStore((s) => s.setModel);
@@ -40,9 +41,7 @@ export function useModel() {
           }
         }
 
-        const model = await tf.loadGraphModel(
-          tf.io.browserFiles([modelJson, ...weightFiles])
-        );
+        const model = await loadModelFromFiles(modelJson, weightFiles);
 
         setModel(model, classNames);
         setStatus('ready');

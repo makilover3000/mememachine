@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import OceanScene from '../components/OceanScene.jsx';
 import TopBar from '../components/TopBar.jsx';
 import WebcamPanel from '../components/WebcamPanel.jsx';
-import KrabbyPattyMeter from '../components/KrabbyPattyMeter.jsx';
+import KelpColaMeter from '../components/KelpColaMeter.jsx';
 import SlotMachine from '../components/SlotMachine.jsx';
 import { useStore } from '../store.js';
 import { useWebcam } from '../hooks/useWebcam.js';
@@ -89,7 +89,7 @@ export default function Game() {
       {game.demo && (
         <div className="pointer-events-none absolute left-1/2 top-[70px] z-20 -translate-x-1/2">
           <span className="font-pixel rounded-full bg-black/60 px-4 py-2 text-[8px] text-[var(--patty-gold)] md:text-[9px]">
-            👁 PREVIEW MODE — PULL THE LEVER, THEN HOLD TO MATCH (NO MODEL LOADED)
+            👁 PREVIEW MODE — PULL THE LEVER &amp; MATCH THE FACE (NO MODEL LOADED)
           </span>
         </div>
       )}
@@ -111,18 +111,10 @@ export default function Game() {
           {warmup && (
             <p className="font-pixel glow-cyan mb-3 animate-pulse text-[10px]">WARMING UP MEME-CAM...</p>
           )}
-          <KrabbyPattyMeter
+          <KelpColaMeter
             confidence={game.confidence}
-            isHolding={game.isHolding}
             showPass={game.showPass}
-            holdStart={game.holdStart}
-            holdEnd={game.holdEnd}
-            disabled={
-              game.awaitingPull ||
-              game.isSpinning ||
-              game.showPass ||
-              (!game.demo && !webcam.ready)
-            }
+            active={game.isActive && !game.showPass}
           />
           {!webcam.enabled && !game.demo && (
             <p className="font-pixel mt-4 max-w-[240px] text-center text-[9px] leading-relaxed text-white/45">
