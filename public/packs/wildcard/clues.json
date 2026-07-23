@@ -1,0 +1,7 @@
+[
+  { "clue": "me?",                  "class": "me",         "image": "me.jpg",         "focus": "center 30%", "name": "yes you"      },
+  { "clue": "synonym of fast 😉",    "class": "ishowspeed", "image": "ishowspeed.jpg", "focus": "center",     "name": "IShowSpeed"   },
+  { "clue": "modern family",        "class": "modern",     "image": "modern.jpg",     "focus": "center 25%", "name": "damn"          },
+  { "clue": "duo pose, drake",      "class": "drake",      "image": "drake.jpg",      "focus": "center",     "name": "Iceman"       },
+  { "clue": "duo pose, will smith", "class": "willsmith",  "image": "will smith.jpg", "focus": "center 30%", "name": "the slap guy" }
+]

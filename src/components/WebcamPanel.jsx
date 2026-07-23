@@ -20,11 +20,13 @@ const videoConstraints = {
 function WebcamPanel({
   webcamRef,
   enabled,
+  attempt = 0,
   onEnable,
   onUserMedia,
   onUserMediaError,
   name = 'LEGEND',
-  score = 0,
+  matched = 0,
+  total = 5,
   className = '',
 }) {
   return (
@@ -44,6 +46,7 @@ function WebcamPanel({
         >
           {enabled ? (
             <Webcam
+              key={attempt}
               ref={webcamRef}
               audio={false}
               mirrored={false}
@@ -71,14 +74,16 @@ function WebcamPanel({
 
         {/* Player name (mirrors the slot's expression name) */}
         <p className="font-bubble glow-yellow mt-4 text-center text-3xl uppercase">{name}</p>
-        <p className="font-pixel mt-1 text-center text-[10px] text-white/60">SCORE: {score}/10</p>
+        <p className="font-pixel mt-1 text-center text-[10px] text-white/60">
+          MATCHED: {matched}/{total}
+        </p>
 
-        {/* Score bar (mirrors the slot's confidence bar) */}
+        {/* Progress bar (mirrors the slot's confidence bar) */}
         <div className="mx-auto mt-3 h-3 w-[86%] overflow-hidden rounded-full bg-black/60">
           <div
             className="h-full w-full origin-left rounded-full"
             style={{
-              transform: `scaleX(${Math.max(0, Math.min(1, score / 10))})`,
+              transform: `scaleX(${Math.max(0, Math.min(1, matched / total))})`,
               transition: 'transform 300ms ease',
               background: 'linear-gradient(90deg, #00b4d8, #f4c430)',
             }}

@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { motion, AnimatePresence } from 'motion/react';
 import confetti from 'canvas-confetti';
 import OceanScene from '../components/OceanScene.jsx';
+import BackButton from '../components/BackButton.jsx';
 import { useStore } from '../store.js';
 import { useModel } from '../hooks/useModel.js';
 import { machineWhir, modelLoaded, bubblePop } from '../lib/sounds.js';
@@ -22,6 +23,8 @@ const INGREDIENTS = ['🍔', '🧀', '🥬', '🍅', '🥩', '🥪', '🐟', '�
 
 export default function Churner() {
   const goTo = useStore((s) => s.goTo);
+  const setPlayerName = useStore((s) => s.setPlayerName);
+  const loadedModel = useStore((s) => s.model);
   const { loadFromFiles, status, error, reset } = useModel();
 
   const [phase, setPhase] = useState('idle'); // idle | churning | complete | error
@@ -29,6 +32,9 @@ export default function Churner() {
   const [lines, setLines] = useState([]);
   const [dragOver, setDragOver] = useState(false);
   const [binCount, setBinCount] = useState(0); // # of .bin shards detected
+  // Player name, entered once the model loads. Prefilled on a replay so a
+  // returning player doesn't retype it.
+  const [name, setName] = useState(() => useStore.getState().playerName || '');
 
   const rootRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -191,12 +197,27 @@ export default function Churner() {
 
   const goContinue = () => {
     bubblePop.play();
-    goTo('modeSelect');
+    setPlayerName(name.trim().toUpperCase() || 'LEGEND');
+    goTo('game');
+  };
+
+  // Replay path: the model is still in the store from the last run, so there's
+  // no reason to make the player hunt down and re-drop the same files. Jump
+  // straight to name entry. Dropping new files still works for a model swap —
+  // which the wildcard pack needs, since it runs on the facilitators' model.
+  const useLoadedModel = () => {
+    bubblePop.play();
+    setProgress(100);
+    setLines(STAT_LINES);
+    setPhase('complete');
   };
 
   return (
     <div ref={rootRef} className="relative flex h-full w-full flex-col items-center justify-start">
       <OceanScene bubbleCount={22} fishRows={3} jellies={3} />
+
+      {/* Uploading is mid-flow — a wrong pack pick shouldn't be a dead end. */}
+      <BackButton onBack={() => goTo('packSelect')} label="◀ PACKS" />
 
       <div className="relative z-10 flex w-full flex-col items-center overflow-y-auto px-4 pt-6 pb-24 no-scrollbar" style={{ maxHeight: '100vh' }}>
         <motion.h1
@@ -378,13 +399,32 @@ export default function Churner() {
         {/* Status + action */}
         <div className="mt-6 grid place-items-center">
           {phase === 'complete' && (
-            <motion.p
+            <motion.div
               initial={{ scale: 0.6, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="font-bubble glow-green mb-4 text-2xl md:text-3xl"
+              className="mb-4 flex flex-col items-center gap-4"
             >
-              MODEL LOADED ✓
-            </motion.p>
+              <p className="font-bubble glow-green text-2xl md:text-3xl">MODEL LOADED ✓</p>
+              <div className="flex flex-col items-center gap-2">
+                <label
+                  htmlFor="churner-name"
+                  className="font-pixel text-[9px] tracking-widest text-[var(--patty-gold)]"
+                >
+                  ENTER YOUR MEME NAME
+                </label>
+                <input
+                  id="churner-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value.slice(0, 14))}
+                  onKeyDown={(e) => e.key === 'Enter' && goContinue()}
+                  placeholder="LEGEND"
+                  spellCheck={false}
+                  autoComplete="off"
+                  className="font-pixel w-[240px] rounded-xl bg-black/40 px-4 py-3 text-center text-sm uppercase tracking-widest text-white outline-none focus:ring-2"
+                  style={{ border: '2px solid var(--teal-glow)' }}
+                />
+              </div>
+            </motion.div>
           )}
           {phase === 'error' && (
             <motion.p
@@ -406,13 +446,28 @@ export default function Churner() {
               ↻ TRY AGAIN
             </button>
           ) : (
-            <button
-              onClick={() => phase !== 'churning' && fileInputRef.current?.click()}
-              disabled={phase === 'churning'}
-              className="pill pill-gold px-10 py-4 text-xl"
-            >
-              {phase === 'churning' ? 'CHURNING...' : '▶ START CHURN'}
-            </button>
+            <div className="flex flex-col items-center gap-4">
+              <button
+                onClick={() => phase !== 'churning' && fileInputRef.current?.click()}
+                disabled={phase === 'churning'}
+                className="pill pill-gold px-10 py-4 text-xl"
+              >
+                {phase === 'churning' ? 'CHURNING...' : '▶ START CHURN'}
+              </button>
+
+              {loadedModel && phase === 'idle' && (
+                <button
+                  onClick={useLoadedModel}
+                  className="font-pixel rounded-full px-6 py-3 text-[9px] tracking-widest text-white/60 transition hover:bg-white/10 hover:text-white"
+                  style={{
+                    border: '1.5px solid rgba(255,255,255,0.18)',
+                    background: 'rgba(255,255,255,0.04)',
+                  }}
+                >
+                  ⚡ USE LOADED MODEL ▶
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>

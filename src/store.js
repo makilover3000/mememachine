@@ -4,25 +4,24 @@ export const CLASS_NAMES = ['shocked', 'unimpressed', 'excited', 'angry', 'neutr
 
 const initialGameState = {
   scores: [], // { expression, confidence, passed }
-  totalScore: 0, // 0-10
-  timer: 0, // seconds (speed run)
+  finalScore: 0, // computed once at game end (no ceiling)
+  timer: 0, // total seconds on the stopwatch
   currentExpressionIndex: 0, // 0-4
   currentMemeImage: null,
   // Live model confidence for the current expression, written 10x/sec by the
-  // prediction loop. It lives here rather than in Game's state so only the two
-  // components that display it (KelpColaMeter, ConfidenceBar) re-render on a
-  // tick — not the whole Game tree.
+  // prediction loop. It lives here rather than in Game's state so only the
+  // components that display it (KelpColaMeter, ConfidenceBar, MysteryPanel)
+  // re-render on a tick — not the whole Game tree.
   confidence: 0,
 };
 
-export const useStore = create((set, get) => ({
+export const useStore = create((set) => ({
   // --- flow ---
-  currentScreen: 'landing', // landing | packSelect | churner | modeSelect | game | score | leaderboard
+  currentScreen: 'landing', // landing | packSelect | churner | game | score | leaderboard
 
   // --- selections ---
   selectedPack: null, // "monkey" | "spongebob" | "wildcard"
   playerName: '',
-  gameMode: null, // "speedrun" | "accuracy" | "freeplay"
 
   // --- model ---
   model: null,
@@ -36,7 +35,6 @@ export const useStore = create((set, get) => ({
 
   setPack: (pack) => set({ selectedPack: pack }),
   setPlayerName: (name) => set({ playerName: name }),
-  setGameMode: (mode) => set({ gameMode: mode }),
 
   setModel: (model, classNames) =>
     set((s) => ({ model, classNames: classNames?.length ? classNames : s.classNames })),
@@ -46,12 +44,11 @@ export const useStore = create((set, get) => ({
   setCurrentMeme: (path) => set({ currentMemeImage: path }),
   setCurrentExpressionIndex: (i) => set({ currentExpressionIndex: i }),
   setTimer: (t) => set({ timer: t }),
+  setFinalScore: (n) => set({ finalScore: n }),
 
-  recordScore: (entry) =>
-    set((s) => ({
-      scores: [...s.scores, entry],
-      totalScore: entry.passed ? s.totalScore + 2 : s.totalScore,
-    })),
+  // Record one expression result. Score is no longer accumulated per pass —
+  // the final score is a function of timing + accuracy computed at game end.
+  recordScore: (entry) => set((s) => ({ scores: [...s.scores, entry] })),
 
   // reset only the round/game state, keep model + selections
   resetGame: () => set({ ...initialGameState }),
@@ -62,7 +59,6 @@ export const useStore = create((set, get) => ({
       ...initialGameState,
       selectedPack: null,
       playerName: '',
-      gameMode: null,
       currentScreen: 'landing',
     }),
 }));

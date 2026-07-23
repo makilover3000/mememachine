@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import Panel from './Panel.jsx';
 import { emojiFor } from '../lib/memes.js';
 import { useStore } from '../store.js';
@@ -42,12 +42,21 @@ function SlotMachine({
   onPull,
   passedCount = 0,
   total = 5,
+  hideLabel = false,
   className = '',
 }) {
+  // The expression name is a spoiler until the reel slams — it must reveal at
+  // the exact moment the meme locks in, never before the pull.
+  const locked = !awaitingPull && !isSpinning && !!meme;
   const reelRef = useRef(null);
   const frameRef = useRef(null);
   const [flickerFace, setFlickerFace] = useState('🎰');
   const flickerTimer = useRef(null);
+
+  // If a meme file 404s (bad name, mid-workshop file swap), show the expression
+  // emoji rather than a broken-image icon in the middle of the cabinet.
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => setImgFailed(false), [meme?.src]);
 
   // Spin flicker + slam. Every tween is created inside a gsap.context so the
   // cleanup can revert them — otherwise each spin leaves live tweens behind and
@@ -134,10 +143,11 @@ function SlotMachine({
                 </motion.div>
               ) : isSpinning ? (
                 <span className="text-7xl md:text-8xl">{flickerFace}</span>
-              ) : meme?.type === 'image' ? (
+              ) : meme?.type === 'image' && !imgFailed ? (
                 <img
                   src={meme.src}
                   alt={expression}
+                  onError={() => setImgFailed(true)}
                   className="reel-img h-full w-full object-cover"
                 />
               ) : (
@@ -146,12 +156,37 @@ function SlotMachine({
             </div>
           </div>
 
-          {/* Expression name */}
-          <p className="font-bubble glow-green mt-4 text-center text-3xl uppercase">
-            {expression}
-          </p>
+          {/* Expression name — revealed together with the meme on the slam.
+              Fixed-height slot so the panel doesn't jump when it appears. */}
+          <div className="mt-4 grid h-9 place-items-center">
+            {!hideLabel && (
+              <AnimatePresence mode="wait">
+                {locked ? (
+                  <motion.p
+                    key={expression}
+                    initial={{ scale: 0.4, opacity: 0, y: 6 }}
+                    animate={{ scale: 1, opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 16 }}
+                    className="font-bubble glow-green text-center text-3xl uppercase"
+                  >
+                    {expression}
+                  </motion.p>
+                ) : (
+                  <motion.p
+                    key="mystery"
+                    animate={{ opacity: [0.25, 0.6, 0.25] }}
+                    transition={{ duration: 1.4, repeat: Infinity }}
+                    className="font-bubble text-center text-3xl uppercase text-white/30"
+                  >
+                    ? ? ?
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            )}
+          </div>
           <p className="font-pixel mt-1 text-center text-[10px] text-white/60">
-            SCORE: {passedCount}/{total}
+            MATCHED: {passedCount}/{total}
           </p>
 
           {/* progress bar (per-expression confidence) */}
@@ -177,7 +212,7 @@ const TRACK = 132; // shaft length when fully up
 const KNOB = 34; // ball diameter
 const DOWN_SCALE = 0.22; // how far the shaft compresses when pulled
 
-function Lever({ awaitingPull, onPull }) {
+export function Lever({ awaitingPull, onPull }) {
   const [pulling, setPulling] = useState(false);
 
   const handlePull = () => {

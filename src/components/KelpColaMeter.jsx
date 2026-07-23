@@ -85,7 +85,7 @@ export default function KelpColaMeter({ showPass = false, active = false, classN
                 transition={{ duration: 0.5, ease: 'backOut' }}
                 className="font-bubble glow-yellow relative text-4xl"
               >
-                FIZZED IT! +2
+                FIZZED IT!
               </motion.p>
             </motion.div>
           )}

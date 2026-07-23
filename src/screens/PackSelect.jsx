@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import OceanScene from '../components/OceanScene.jsx';
+import BackButton from '../components/BackButton.jsx';
 import { useStore } from '../store.js';
 import { bubblePop } from '../lib/sounds.js';
 
@@ -44,14 +45,11 @@ export default function PackSelect() {
     setTimeout(() => goTo('churner'), 550);
   };
 
-  const back = () => {
-    bubblePop.play();
-    goTo('landing');
-  };
-
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center">
       <OceanScene bubbleCount={24} fishRows={3} jellies={4} />
+
+      <BackButton onBack={() => goTo('landing')} />
 
       <div className="relative z-10 flex flex-col items-center px-4">
         <motion.h1
@@ -123,13 +121,6 @@ export default function PackSelect() {
         <p className="font-pixel mt-8 text-[9px] tracking-widest text-white/35 md:text-[10px]">
           MORE PACKS COMING SOON...
         </p>
-
-        <button
-          onClick={back}
-          className="font-pixel mt-6 rounded-full border border-white/20 bg-white/5 px-6 py-3 text-[10px] text-white/70 transition hover:bg-white/10 hover:text-white"
-        >
-          ◀ BACK
-        </button>
       </div>
     </div>
   );

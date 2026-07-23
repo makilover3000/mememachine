@@ -6,7 +6,6 @@ import { unlockAudio } from './lib/sounds.js';
 import Landing from './screens/Landing.jsx';
 import PackSelect from './screens/PackSelect.jsx';
 import Churner from './screens/Churner.jsx';
-import ModeSelect from './screens/ModeSelect.jsx';
 import Game from './screens/Game.jsx';
 import ScoreScreen from './screens/ScoreScreen.jsx';
 import Leaderboard from './screens/Leaderboard.jsx';
@@ -15,7 +14,6 @@ const SCREENS = {
   landing: Landing,
   packSelect: PackSelect,
   churner: Churner,
-  modeSelect: ModeSelect,
   game: Game,
   score: ScoreScreen,
   leaderboard: Leaderboard,

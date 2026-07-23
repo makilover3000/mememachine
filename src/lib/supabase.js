@@ -31,9 +31,22 @@ export const supabase = isSupabaseConfigured ? createClient(URL, KEY) : null;
 const LS_KEY = 'mm3000_scores';
 
 // ---- localStorage fallback helpers ----
+//
+// An earlier build seeded five fake "Bikini Bottom legends" (id: "seed-0".."seed-4")
+// straight into localStorage. Removing that code stops new seeds being written but
+// cannot clear browsers that already stored them, so strip them on every read —
+// otherwise the ghosts outlive the fix on any machine that loaded the old site.
+function isSeedRow(row) {
+  return typeof row?.id === 'string' && row.id.startsWith('seed-');
+}
+
 function lsRead() {
   try {
-    return JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+    const rows = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+    if (!Array.isArray(rows)) return [];
+    const real = rows.filter((r) => !isSeedRow(r));
+    if (real.length !== rows.length) lsWrite(real); // purge once, permanently
+    return real;
   } catch {
     return [];
   }

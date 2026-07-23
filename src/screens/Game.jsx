@@ -5,17 +5,15 @@ import TopBar from '../components/TopBar.jsx';
 import WebcamPanel from '../components/WebcamPanel.jsx';
 import KelpColaMeter from '../components/KelpColaMeter.jsx';
 import SlotMachine from '../components/SlotMachine.jsx';
+import MysteryPanel from '../components/MysteryPanel.jsx';
 import { useStore } from '../store.js';
 import { useWebcam } from '../hooks/useWebcam.js';
 import { useGameLoop } from '../hooks/useGameLoop.js';
 
 export default function Game() {
-  const mode = useStore((s) => s.gameMode);
   const pack = useStore((s) => s.selectedPack);
   const name = useStore((s) => s.playerName) || 'LEGEND';
-  const totalScore = useStore((s) => s.totalScore);
   const timer = useStore((s) => s.timer);
-  const setTimer = useStore((s) => s.setTimer);
   const goTo = useStore((s) => s.goTo);
   const resetGame = useStore((s) => s.resetGame);
 
@@ -27,6 +25,13 @@ export default function Game() {
 
   // Stable identity so the memoised TopBar isn't invalidated every render.
   const openLeaderboard = useCallback(() => goTo('leaderboard'), [goTo]);
+  // Abandon the run and head back to the Churner to swap in another model.
+  // resetGame() clears the half-finished scores so they can't leak into the
+  // next run's receipt.
+  const backToChurner = useCallback(() => {
+    resetGame();
+    goTo('churner');
+  }, [goTo, resetGame]);
 
   const [warmup, setWarmup] = useState(false);
 
@@ -56,14 +61,6 @@ export default function Game() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [webcam.ready, game.started, game.demo]);
 
-  // Speed-run count-up timer (runs while game active, not finished).
-  useEffect(() => {
-    if (mode !== 'speedrun' || !game.started) return;
-    const id = setInterval(() => setTimer(useStore.getState().timer + 1), 1000);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, game.started]);
-
   return (
     <div className="relative flex h-full w-full flex-col p-3 md:p-4">
       <OceanScene bubbleCount={16} fishRows={2} jellies={2} />
@@ -83,10 +80,11 @@ export default function Game() {
       </AnimatePresence>
 
       <TopBar
-        mode={mode}
+        pack={pack}
         passedCount={game.passedCount}
         timer={timer}
         onLeaderboard={openLeaderboard}
+        onBack={backToChurner}
       />
 
       {game.demo && (
@@ -102,11 +100,12 @@ export default function Game() {
         <WebcamPanel
           webcamRef={webcamRef}
           enabled={webcam.enabled}
+          attempt={webcam.attempt}
           onEnable={webcam.enable}
           onUserMedia={webcam.onUserMedia}
           onUserMediaError={webcam.onUserMediaError}
           name={name}
-          score={totalScore}
+          matched={game.passedCount}
         />
 
         {/* Center: confidence meter */}
@@ -117,22 +116,72 @@ export default function Game() {
           {/* Reads confidence from the store itself so a 10Hz tick doesn't
               re-render this whole screen. */}
           <KelpColaMeter showPass={game.showPass} active={game.isActive && !game.showPass} />
-          {!webcam.enabled && !game.demo && (
-            <p className="font-pixel mt-4 max-w-[240px] text-center text-[9px] leading-relaxed text-white/45">
-              ENABLE MEME-CAM TO START MATCHING
-            </p>
+
+          {/* Free-pass escape hatch — appears once a round is live, styled as a
+              quiet secondary action so it never competes with the lever. */}
+          <AnimatePresence>
+            {game.isActive && !game.showPass && (
+              <motion.button
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
+                onClick={game.skip}
+                aria-label="Skip this expression"
+                className="font-pixel mt-5 rounded-full px-5 py-3 text-[9px] tracking-widest text-white/55 transition hover:bg-white/10 hover:text-white"
+                style={{ border: '1.5px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.04)' }}
+              >
+                CAN'T POP IT? SKIP →
+              </motion.button>
+            )}
+          </AnimatePresence>
+
+          {/* A denied camera used to fail silently — the hint below never
+              changed, so the player sat waiting for a round that could never
+              start. Surface it and offer a retry. */}
+          {webcam.error && !game.demo ? (
+            <div className="mt-4 flex max-w-[260px] flex-col items-center gap-3 text-center">
+              <p className="font-pixel glow-red text-[9px] leading-relaxed">
+                MEME-CAM BLOCKED
+              </p>
+              <p className="font-pixel text-[8px] leading-relaxed text-white/45">
+                ALLOW CAMERA ACCESS IN YOUR BROWSER, THEN RETRY.
+                <span className="mt-1 block text-white/30">({webcam.error})</span>
+              </p>
+              <button onClick={webcam.enable} className="pill pill-red px-6 py-3 text-sm">
+                ↻ RETRY CAMERA
+              </button>
+            </div>
+          ) : (
+            !webcam.enabled &&
+            !game.demo && (
+              <p className="font-pixel mt-4 max-w-[240px] text-center text-[9px] leading-relaxed text-white/45">
+                ENABLE MEME-CAM TO START MATCHING
+              </p>
+            )
           )}
         </div>
 
-        {/* Right: slot machine */}
-        <SlotMachine
-          expression={game.expression}
-          meme={game.meme}
-          isSpinning={game.isSpinning}
-          awaitingPull={game.awaitingPull}
-          onPull={game.pullLever}
-          passedCount={game.passedCount}
-        />
+        {/* Right: slot machine, or the wildcard mystery panel */}
+        {game.isWildcard ? (
+          <MysteryPanel
+            clue={game.clue}
+            isSpinning={game.isSpinning}
+            awaitingPull={game.awaitingPull}
+            onPull={game.pullLever}
+            revealed={game.showPass}
+            passedCount={game.passedCount}
+          />
+        ) : (
+          <SlotMachine
+            expression={game.expression}
+            meme={game.meme}
+            isSpinning={game.isSpinning}
+            awaitingPull={game.awaitingPull}
+            onPull={game.pullLever}
+            passedCount={game.passedCount}
+          />
+        )}
       </div>
     </div>
   );

@@ -6,13 +6,23 @@ import { useStore } from '../store.js';
 import { fetchScores, subscribeScores } from '../lib/supabase.js';
 import { bubblePop, crowdCheer } from '../lib/sounds.js';
 
-const MODE_BADGE = {
-  speedrun: { label: 'SPEED', color: '#00b4d8' },
-  accuracy: { label: 'ACCURACY', color: '#e63946' },
-  freeplay: { label: 'FREE', color: '#06d6a0' },
+const PACK_BADGE = {
+  monkey: { label: 'MONKEY', color: '#f4c430' },
+  spongebob: { label: 'SPONGE', color: '#06d6a0' },
+  wildcard: { label: 'WILD', color: '#b06bff' },
 };
 
 const FLOATERS = ['🍔', '🧀', '🥬', '🍅', '🥩', '🦀', '💰'];
+
+function fmtTime(s) {
+  if (!s) return '—';
+  const m = Math.floor(s / 60);
+  return `${m}:${(s % 60).toString().padStart(2, '0')}`;
+}
+
+// Rank by score, then break ties with the faster time.
+const rankSort = (a, b) =>
+  b.total_score - a.total_score || (a.time_seconds ?? Infinity) - (b.time_seconds ?? Infinity);
 
 export default function Leaderboard() {
   const resetAll = useStore((s) => s.resetAll);
@@ -23,7 +33,7 @@ export default function Leaderboard() {
     let mounted = true;
     fetchScores(20).then((data) => {
       if (!mounted) return;
-      setRows(data);
+      setRows([...data].sort(rankSort));
       setLoading(false);
       crowdCheer.play();
       confetti({
@@ -41,7 +51,7 @@ export default function Leaderboard() {
         // dedupe by id so a score never lands on the board twice.
         if (prev.some((r) => r.id === row.id)) return prev;
         isNew = true;
-        return [...prev, row].sort((a, b) => b.total_score - a.total_score).slice(0, 20);
+        return [...prev, row].sort(rankSort).slice(0, 20);
       });
       if (isNew) confetti({ particleCount: 60, spread: 60, origin: { y: 0.4 } });
     });
@@ -98,7 +108,7 @@ export default function Leaderboard() {
           <div className="max-h-[52vh] space-y-2 overflow-y-auto pr-1 no-scrollbar">
             <AnimatePresence>
               {rows.map((r, i) => {
-                const badge = MODE_BADGE[r.game_mode] || MODE_BADGE.freeplay;
+                const badge = PACK_BADGE[r.pack] || { label: 'MEME', color: '#8a7a5c' };
                 const top3 = i < 3;
                 return (
                   <motion.div
@@ -110,7 +120,7 @@ export default function Leaderboard() {
                     style={{ background: '#fdf6e3', fontFamily: "'Press Start 2P', monospace" }}
                   >
                     <span className="absolute -top-1 left-1/2 -translate-x-1/2 text-sm">📌</span>
-                    <span className="w-8 text-[11px] text-[#c0392b]">#{i + 1}</span>
+                    <span className="w-7 text-[11px] text-[#c0392b]">#{i + 1}</span>
                     {top3 && <span className="text-base">👑</span>}
                     <span className="flex-1 truncate text-[11px] uppercase">{r.player_name}</span>
                     <span
@@ -119,7 +129,10 @@ export default function Leaderboard() {
                     >
                       {badge.label}
                     </span>
-                    <span className="w-8 text-right text-lg text-[#c0392b]">{r.total_score}</span>
+                    <span className="w-12 text-right text-[9px] text-[#8a7a5c]">
+                      ⏱{fmtTime(r.time_seconds)}
+                    </span>
+                    <span className="w-14 text-right text-lg text-[#c0392b]">{r.total_score}</span>
                   </motion.div>
                 );
               })}

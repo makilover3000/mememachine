@@ -5,10 +5,10 @@ import { useStore } from '../store.js';
 import { submitScore } from '../lib/supabase.js';
 import { bubblePop } from '../lib/sounds.js';
 
-const MODE_LABEL = { speedrun: 'SPEED RUN', accuracy: 'ACCURACY', freeplay: 'FREE PLAY' };
+const PACK_LABEL = { monkey: 'MONKEY', spongebob: 'SPONGEBOB', wildcard: 'WILD CARD' };
 
 function fmtTime(s) {
-  if (!s) return '—';
+  if (!s) return '0:00';
   const m = Math.floor(s / 60);
   return `${m}:${(s % 60).toString().padStart(2, '0')}`;
 }
@@ -18,9 +18,8 @@ export default function ScoreScreen() {
   const resetGame = useStore((s) => s.resetGame);
   const setPlayerName = useStore((s) => s.setPlayerName);
   const scores = useStore((s) => s.scores);
-  const totalScore = useStore((s) => s.totalScore);
+  const finalScore = useStore((s) => s.finalScore);
   const storedName = useStore((s) => s.playerName) || 'LEGEND';
-  const mode = useStore((s) => s.gameMode);
   const pack = useStore((s) => s.selectedPack);
   const timer = useStore((s) => s.timer);
 
@@ -28,21 +27,13 @@ export default function ScoreScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const isFree = mode === 'freeplay';
-
   const submit = async () => {
     if (submitting) return;
     const finalName = name.trim().toUpperCase() || 'LEGEND';
     bubblePop.play();
     setSubmitting(true);
     setPlayerName(finalName); // persist edited name to the store
-    await submitScore(
-      finalName,
-      totalScore,
-      mode,
-      mode === 'speedrun' ? timer : null,
-      pack
-    );
+    await submitScore(finalName, finalScore, 'classic', timer, pack);
     setSubmitted(true);
     setTimeout(() => goTo('leaderboard'), 400);
   };
@@ -50,7 +41,7 @@ export default function ScoreScreen() {
   const again = () => {
     bubblePop.play();
     resetGame();
-    goTo('modeSelect');
+    goTo('packSelect');
   };
 
   return (
@@ -99,8 +90,8 @@ export default function ScoreScreen() {
               />
             </span>
           </div>
-          <Row label="MODE" value={MODE_LABEL[mode] || '—'} />
-          <Row label="TIME" value={mode === 'speedrun' ? fmtTime(timer) : '—'} />
+          <Row label="PACK" value={PACK_LABEL[pack] || '—'} />
+          <Row label="TIME" value={fmtTime(timer)} />
 
           <div className="my-4 border-t border-dashed border-[#c9b997]" />
 
@@ -110,18 +101,20 @@ export default function ScoreScreen() {
           {scores.map((s, i) => (
             <div key={i} className="mb-2 flex items-center justify-between text-[9px]">
               <span className="flex items-center gap-2">
-                <span>{s.passed ? '✅' : '❌'}</span>
+                <span>{s.skipped ? '⏭' : s.passed ? '✅' : '❌'}</span>
                 <span className="uppercase">{s.expression}</span>
               </span>
-              <span>{Math.round(s.confidence * 100)}%</span>
+              <span className={s.skipped ? 'text-[#8a7a5c]' : undefined}>
+                {s.skipped ? 'SKIPPED' : `${Math.round(s.confidence * 100)}%`}
+              </span>
             </div>
           ))}
 
           <div className="my-3 border-t-2 border-[#2a2118]" />
 
           <div className="flex items-center justify-between">
-            <span className="text-base">TOTAL</span>
-            <span className="text-2xl text-[#c0392b]">{totalScore}/10</span>
+            <span className="text-base">SCORE</span>
+            <span className="text-2xl text-[#c0392b]">{finalScore}</span>
           </div>
 
           <div className="mt-4 text-center text-xl">🍔🍔🍔</div>
@@ -141,9 +134,7 @@ export default function ScoreScreen() {
               ? 'SUBMITTED ✓'
               : submitting
                 ? 'SUBMITTING...'
-                : isFree
-                  ? 'WATCH THE LEADERBOARD ▶'
-                  : 'SUBMIT TO LEADERBOARD ▶'}
+                : 'SUBMIT TO LEADERBOARD ▶'}
           </button>
           <button onClick={again} className="pill pill-green px-8 py-4 text-lg">
             ↻ AGAIN

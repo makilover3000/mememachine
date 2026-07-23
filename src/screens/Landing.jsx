@@ -6,7 +6,6 @@ import { bubblePop } from '../lib/sounds.js';
 export default function Landing() {
   const goTo = useStore((s) => s.goTo);
   const setPack = useStore((s) => s.setPack);
-  const setGameMode = useStore((s) => s.setGameMode);
   const setPlayerName = useStore((s) => s.setPlayerName);
   const resetGame = useStore((s) => s.resetGame);
 
@@ -20,7 +19,6 @@ export default function Landing() {
     bubblePop.play();
     resetGame();
     setPack('wildcard');
-    setGameMode('freeplay');
     setPlayerName('PREVIEW');
     goTo('game');
   };

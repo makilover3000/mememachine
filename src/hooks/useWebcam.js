@@ -9,17 +9,25 @@ export function useWebcam() {
   const [enabled, setEnabled] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(null);
+  // Bumped on every enable(). WebcamPanel uses it as the <Webcam> key so a retry
+  // after a denied prompt remounts the element — otherwise `enabled` is already
+  // true, nothing re-renders, and getUserMedia is never called a second time.
+  const [attempt, setAttempt] = useState(0);
 
   const enable = useCallback(() => {
     setError(null);
     setEnabled(true);
+    setAttempt((n) => n + 1);
   }, []);
 
-  const onUserMedia = useCallback(() => setReady(true), []);
+  const onUserMedia = useCallback(() => {
+    setError(null);
+    setReady(true);
+  }, []);
   const onUserMediaError = useCallback((e) => {
-    setError(e?.message || 'Camera blocked');
+    setError(e?.message || e?.name || 'Camera blocked');
     setReady(false);
   }, []);
 
-  return { enabled, ready, error, enable, onUserMedia, onUserMediaError };
+  return { enabled, ready, error, attempt, enable, onUserMedia, onUserMediaError };
 }
